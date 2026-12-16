@@ -11,6 +11,13 @@ user_visible = true
 reviewer_input = true
 # MCP tools default to disabled for each subagent; uncomment to opt in.
 # allow_mcps = true
+# Optional positive repo-relative globs (defaults to ["**"] when omitted).
+# globs = ["core/**/*.go", "*.md"]
+# Scope initial diff and AGENTS.md/REVIEWERS.md to matching globs (default: true).
+# scoped_diff = true
+# Optional repo-relative executable script controlling enablement (takes precedence over globs).
+# Exit 0 enables, exit 1 skips, any other exit code or OS error fails Cassandra.
+# enable_script = "scripts/enable-summary.sh"
 
 # Optional: preserve the example's summary model override; other fields inherit.
 [subagents.llm]

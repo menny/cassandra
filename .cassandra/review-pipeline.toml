@@ -1,0 +1,57 @@
+# Pre-review subagent pipeline for Cassandra.
+max_concurrency = 4
+
+[[subagents]]
+title = "PR summary"
+description = "Summarize the pull request changes"
+prompt_file = "pre-review-summary.md"
+required = false
+user_visible = true
+reviewer_input = true
+
+[subagents.llm]
+model = "gemini-4-hydrogen"
+provider_options = { "thinking-level" = "MEDIUM" }
+
+[[subagents]]
+title = "Unit test quality"
+description = "Audit added or modified Go unit tests for signal and determinism"
+prompt_file = "unit-tests.md"
+required = false
+user_visible = false
+reviewer_input = true
+globs = ["**/*_test.go"]
+scoped_diff = true
+
+[subagents.llm]
+model = "gemini-4-hydrogen"
+provider_options = { "thinking-level" = "HIGH" }
+
+[[subagents]]
+title = "Tools and Action security"
+description = "Audit local tools, filesystem helpers, and GitHub workflows for security invariants"
+prompt_file = "security-audit.md"
+required = false
+user_visible = false
+reviewer_input = true
+globs = ["tools/**", "util/fs.go", ".github/**", "action.yml"]
+scoped_diff = true
+
+[subagents.llm]
+model = "gemini-4-hydrogen"
+provider_options = { "thinking-level" = "HIGH" }
+
+[[subagents]]
+title = "LLM provider parity"
+description = "Verify cross-provider parity when llm/llm.go or a subset of providers changes"
+prompt_file = "llm-parity.md"
+required = false
+user_visible = false
+reviewer_input = true
+globs = ["llm/**"]
+scoped_diff = true
+enable_script = ".cassandra/scripts/check-llm-parity.sh"
+
+[subagents.llm]
+model = "gemini-4-hydrogen"
+provider_options = { "thinking-level" = "HIGH" }

@@ -625,28 +625,7 @@ func truncateCommitList(commits string) string {
 }
 
 func formatOmittedDiffNotice(reason string, changedFiles []string, fileSizes map[string]int) string {
-	var sb strings.Builder
-	sb.WriteString("### Git Diff Omitted\n")
-	sb.WriteString(reason)
-	sb.WriteString("\n\n")
-	fmt.Fprintf(&sb, "### Changed Files (%d files)\n", len(changedFiles))
-	listed := 0
-	for i, f := range changedFiles {
-		var line string
-		if size, ok := fileSizes[f]; ok {
-			line = fmt.Sprintf("- %s (diff: %d bytes)\n", f, size)
-		} else {
-			line = fmt.Sprintf("- %s (diff size unavailable)\n", f)
-		}
-		if listed+len(line) > maxPromptListBytes {
-			fmt.Fprintf(&sb, "... and %d more files (listing truncated at %d bytes)\n", len(changedFiles)-i, maxPromptListBytes)
-			break
-		}
-		sb.WriteString(line)
-		listed += len(line)
-	}
-	sb.WriteString("\nUse the `get_file_diff` tool to fetch diffs for specific files of interest, or `read_file` to inspect complete file contents.")
-	return sb.String()
+	return util.FormatOmittedDiffNotice(reason, changedFiles, fileSizes, maxPromptListBytes)
 }
 
 func updateSessionOrThreadTitlePrefix(ctx context.Context, emoji string, stderr *log.Logger) {
