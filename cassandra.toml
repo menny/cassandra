@@ -3,7 +3,9 @@
 # Precedence: CLI Arguments > Configuration File > Defaults
 
 provider = "google"
-model = "gemini-4-argon"
+model = "gemini-4-neon"
+extraction-model = "gemini-4-hydrogen"
+max-tokens = 32768
 allow-url-fetch = true
 
 # Path to an MCP configuration file.
