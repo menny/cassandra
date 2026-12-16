@@ -52,6 +52,15 @@ prompt_file = "  prompt.md  "
 	if s.Required || s.UserVisible || s.ReviewerInput || s.AllowMCPs {
 		t.Errorf("flags must default to false: %+v", s)
 	}
+	if s.Globs != nil || !reflect.DeepEqual(s.EffectiveGlobs(), []string{"**"}) {
+		t.Errorf("omitted globs must remain nil and default to [**]: Globs=%#v Effective=%#v", s.Globs, s.EffectiveGlobs())
+	}
+	if s.ScopedDiff != nil || !s.UseScopedDiff() {
+		t.Errorf("omitted scoped_diff must default to true: %+v", s.ScopedDiff)
+	}
+	if s.EnableScript != "" {
+		t.Errorf("omitted enable_script must default to empty: %q", s.EnableScript)
+	}
 	if s.LLM.Provider != nil || s.LLM.Model != nil || s.LLM.ProviderAPIKey != nil || s.LLM.ProviderURL != nil || s.LLM.MaxTokens != nil {
 		t.Errorf("omitted overrides must remain nil: %+v", s.LLM)
 	}
@@ -167,6 +176,14 @@ func TestLoadReviewPipelineInvalid(t *testing.T) {
 		{"unknown MCP flag", validSubagent + "allow_mcp = true\n", "decode review pipeline"},
 		{"MCP flag at root", "allow_mcps = true\n" + validSubagent, "decode review pipeline"},
 		{"MCP flag in llm", validSubagent + "[subagents.llm]\nallow_mcps = true\n", "decode review pipeline"},
+		{"empty glob pattern", validSubagent + "globs = [\"  \"]\n", "glob pattern must not be empty"},
+		{"invalid glob syntax", validSubagent + "globs = [\"core/[unclosed\"]\n", "invalid glob pattern"},
+		{"wrong globs type", validSubagent + "globs = \"*.go\"\n", "decode review pipeline"},
+		{"wrong scoped_diff type", validSubagent + "scoped_diff = \"false\"\n", "decode review pipeline"},
+		{"absolute enable_script", validSubagent + "enable_script = \"/usr/bin/check.sh\"\n", "must be a relative path"},
+		{"parent traversal enable_script", validSubagent + "enable_script = \"../outside.sh\"\n", "must stay within the repository root"},
+		{"nested traversal enable_script", validSubagent + "enable_script = \"scripts/../../outside.sh\"\n", "must stay within the repository root"},
+		{"dot enable_script", validSubagent + "enable_script = \".\"\n", "must stay within the repository root"},
 		{"invalid second optional agent", validSubagent + strings.ReplaceAll(strings.ReplaceAll(validSubagent, `"Security"`, `"Other"`), `"prompt.md"`, `"missing.md"`), "read prompt file"},
 	}
 	for _, tt := range tests {
@@ -341,5 +358,61 @@ func TestRejectLegacyPreReviewFlags(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLoadReviewPipelineGlobsScopedDiffAndEnableScript(t *testing.T) {
+	dir := t.TempDir()
+	writePipelineFile(t, filepath.Join(dir, "prompt.md"), "Review")
+	path := filepath.Join(dir, "pipeline.toml")
+	writePipelineFile(t, path, `
+[[subagents]]
+title = "Defaults"
+description = "Uses defaults"
+prompt_file = "prompt.md"
+
+[[subagents]]
+title = "Explicit empty globs"
+description = "Matches no files"
+prompt_file = "prompt.md"
+globs = []
+scoped_diff = false
+enable_script = "  scripts/check.sh  "
+
+[[subagents]]
+title = "Custom globs"
+description = "Matches Go files"
+prompt_file = "prompt.md"
+globs = [" core/**/*.go ", "*.md"]
+scoped_diff = true
+`)
+	pipeline, err := LoadReviewPipeline(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pipeline.Subagents) != 3 {
+		t.Fatalf("got %d subagents; want 3", len(pipeline.Subagents))
+	}
+
+	def := pipeline.Subagents[0]
+	if def.Globs != nil || !reflect.DeepEqual(def.EffectiveGlobs(), []string{"**"}) || !def.UseScopedDiff() || def.EnableScript != "" {
+		t.Errorf("unexpected defaults: %+v", def)
+	}
+
+	empty := pipeline.Subagents[1]
+	if empty.Globs == nil || len(empty.Globs) != 0 || len(empty.EffectiveGlobs()) != 0 {
+		t.Errorf("explicit empty globs must stay non-nil empty: Globs=%#v Effective=%#v", empty.Globs, empty.EffectiveGlobs())
+	}
+	if empty.UseScopedDiff() {
+		t.Errorf("scoped_diff = false was not respected")
+	}
+	if empty.EnableScript != "scripts/check.sh" {
+		t.Errorf("EnableScript = %q; want %q", empty.EnableScript, "scripts/check.sh")
+	}
+
+	custom := pipeline.Subagents[2]
+	wantGlobs := []string{"core/**/*.go", "*.md"}
+	if !reflect.DeepEqual(custom.Globs, wantGlobs) || !custom.UseScopedDiff() {
+		t.Errorf("unexpected custom subagent: Globs=%#v UseScopedDiff=%v", custom.Globs, custom.UseScopedDiff())
 	}
 }

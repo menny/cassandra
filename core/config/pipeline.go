@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/menny/cassandra/util"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -32,8 +33,29 @@ type Subagent struct {
 	UserVisible   bool         `toml:"user_visible"`
 	ReviewerInput bool         `toml:"reviewer_input"`
 	AllowMCPs     bool         `toml:"allow_mcps"`
+	Globs         []string     `toml:"globs"`
+	ScopedDiff    *bool        `toml:"scoped_diff"`
+	EnableScript  string       `toml:"enable_script"`
 	LLM           LLMOverrides `toml:"llm"`
 	Prompt        string       `toml:"-"`
+}
+
+// EffectiveGlobs returns the configured globs, defaulting to ["**"] when globs
+// was omitted (nil). An explicit empty list (globs = []) is preserved as empty.
+func (s Subagent) EffectiveGlobs() []string {
+	if s.Globs == nil {
+		return []string{"**"}
+	}
+	return s.Globs
+}
+
+// UseScopedDiff reports whether the subagent's initial diff and Zone 3
+// guidelines should be scoped to files matching Globs. Defaults to true.
+func (s Subagent) UseScopedDiff() bool {
+	if s.ScopedDiff == nil {
+		return true
+	}
+	return *s.ScopedDiff
 }
 
 // LLMOverrides distinguishes omitted settings from explicit empty string overrides.
@@ -110,6 +132,19 @@ func (s *Subagent) loadPrompt(directory string) error {
 	if s.LLM.MaxTokens != nil && *s.LLM.MaxTokens <= 0 {
 		return errors.New("llm.max_tokens must be positive")
 	}
+	for i, pattern := range s.Globs {
+		trimmed := strings.TrimSpace(pattern)
+		if err := util.ValidateGlob(trimmed); err != nil {
+			return fmt.Errorf("globs[%d]: %w", i, err)
+		}
+		s.Globs[i] = trimmed
+	}
+	s.EnableScript = strings.TrimSpace(s.EnableScript)
+	if s.EnableScript != "" {
+		if err := validateEnableScriptPath(s.EnableScript); err != nil {
+			return err
+		}
+	}
 	if !filepath.IsAbs(s.PromptFile) {
 		s.PromptFile = filepath.Join(directory, s.PromptFile)
 	}
@@ -121,6 +156,19 @@ func (s *Subagent) loadPrompt(directory string) error {
 		return fmt.Errorf("prompt file %q must not be empty", s.PromptFile)
 	}
 	s.Prompt = string(data)
+	return nil
+}
+
+func validateEnableScriptPath(scriptPath string) error {
+	if filepath.IsAbs(scriptPath) || strings.HasPrefix(scriptPath, "/") || strings.HasPrefix(scriptPath, `\`) {
+		return fmt.Errorf("enable_script %q must be a relative path within the repository root", scriptPath)
+	}
+	// Normalize backslashes before cleaning so Windows-style traversal is also rejected.
+	slashed := strings.ReplaceAll(scriptPath, `\`, "/")
+	cleaned := filepath.ToSlash(filepath.Clean(slashed))
+	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return fmt.Errorf("enable_script %q must stay within the repository root", scriptPath)
+	}
 	return nil
 }
 

@@ -9,6 +9,9 @@ allow-url-fetch = true
 # Path to an MCP configuration file.
 mcp-config = "mcp.json"
 
+# Pre-review subagent pipeline.
+review-pipeline-file = ".cassandra/review-pipeline.toml"
+
 # Additive guidelines to supplement the main prompt.
 # These can be local file paths or named prompts from the library.
 supplemental-guidelines = [

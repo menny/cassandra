@@ -48,6 +48,7 @@ go_test(
         "metrics_test.go",
         "pipeline_reporting_test.go",
         "pipeline_safety_test.go",
+        "pipeline_scoping_test.go",
         "pipeline_test.go",
         "review_types_test.go",
         "reviewer_test.go",

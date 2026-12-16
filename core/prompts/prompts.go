@@ -272,6 +272,23 @@ func BuildSystemPrompt(workspaceRoot string, changedFiles []string, mainGuidelin
 	}
 
 	// Zone 3 (dynamic) — placed last so the stable prefix above is never broken.
+	var dynamicFiles []FileSource
+	dynamic, dynamicFiles = BuildDynamicPrompt(workspaceRoot, changedFiles)
+	summary.LoadedFiles = append(summary.LoadedFiles, dynamicFiles...)
+
+	summary.StableLen = len(stable)
+	summary.DynamicLen = len(dynamic)
+
+	return stable, dynamic, summary, nil
+}
+
+// BuildDynamicPrompt constructs the Zone 3 dynamic prompt suffix containing
+// AGENTS.md and REVIEWERS.md files discovered by walking up from changedFiles
+// to workspaceRoot.
+func BuildDynamicPrompt(workspaceRoot string, changedFiles []string) (string, []FileSource) {
+	var dynamic string
+	var loaded []FileSource
+
 	agentsMDs := findRepoFiles(workspaceRoot, changedFiles, "AGENTS.md")
 	if len(agentsMDs) > 0 {
 		dynamic += "\n<agents_guidelines>\n"
@@ -282,7 +299,7 @@ func BuildSystemPrompt(workspaceRoot string, changedFiles []string, mainGuidelin
 		sort.Strings(agentPaths)
 		for _, p := range agentPaths {
 			dynamic += fmt.Sprintf("Directory: %s\n%s\n\n", p, agentsMDs[p])
-			summary.LoadedFiles = append(summary.LoadedFiles, FileSource{Path: repoRelativeFilePath(p, "AGENTS.md"), Type: "agents"})
+			loaded = append(loaded, FileSource{Path: repoRelativeFilePath(p, "AGENTS.md"), Type: "agents"})
 		}
 		dynamic += "</agents_guidelines>\n"
 	}
@@ -297,15 +314,12 @@ func BuildSystemPrompt(workspaceRoot string, changedFiles []string, mainGuidelin
 		sort.Strings(reviewerPaths)
 		for _, p := range reviewerPaths {
 			dynamic += fmt.Sprintf("Directory: %s\n%s\n\n", p, reviewersMDs[p])
-			summary.LoadedFiles = append(summary.LoadedFiles, FileSource{Path: repoRelativeFilePath(p, "REVIEWERS.md"), Type: "reviewers"})
+			loaded = append(loaded, FileSource{Path: repoRelativeFilePath(p, "REVIEWERS.md"), Type: "reviewers"})
 		}
 		dynamic += "</reviewer_context>\n"
 	}
 
-	summary.StableLen = len(stable)
-	summary.DynamicLen = len(dynamic)
-
-	return stable, dynamic, summary, nil
+	return dynamic, loaded
 }
 
 // repoRelativeFilePath returns the repo-relative path for a file inside the

@@ -1,6 +1,7 @@
 package util
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -170,4 +171,31 @@ func DiffMapToSizes(diffs map[string]string) map[string]int {
 		sizes[path] = len(content)
 	}
 	return sizes
+}
+
+// FormatOmittedDiffNotice builds the prompt section describing an omitted git
+// diff together with a bounded list of changed files and their diff sizes.
+func FormatOmittedDiffNotice(reason string, changedFiles []string, fileSizes map[string]int, maxListBytes int) string {
+	var sb strings.Builder
+	sb.WriteString("### Git Diff Omitted\n")
+	sb.WriteString(reason)
+	sb.WriteString("\n\n")
+	fmt.Fprintf(&sb, "### Changed Files (%d files)\n", len(changedFiles))
+	listed := 0
+	for i, f := range changedFiles {
+		var line string
+		if size, ok := fileSizes[f]; ok {
+			line = fmt.Sprintf("- %s (diff: %d bytes)\n", f, size)
+		} else {
+			line = fmt.Sprintf("- %s (diff size unavailable)\n", f)
+		}
+		if maxListBytes > 0 && listed+len(line) > maxListBytes {
+			fmt.Fprintf(&sb, "... and %d more files (listing truncated at %d bytes)\n", len(changedFiles)-i, maxListBytes)
+			break
+		}
+		sb.WriteString(line)
+		listed += len(line)
+	}
+	sb.WriteString("\nUse the `get_file_diff` tool to fetch diffs for specific files of interest, or `read_file` to inspect complete file contents.")
+	return sb.String()
 }

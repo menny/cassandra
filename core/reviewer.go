@@ -365,7 +365,7 @@ func (r *Reviewer) Run(ctx context.Context, changedFiles []string, requestText s
 	r.setDynamicSubagentContext(dynamic, len(changedFiles))
 
 	if r.Pipeline != nil {
-		requestText, err = r.runPipeline(ctx, dynamic, requestText, CalculateMaxIterations(len(changedFiles)))
+		requestText, err = r.runPipeline(ctx, changedFiles, dynamic, requestText, CalculateMaxIterations(len(changedFiles)))
 		if err != nil {
 			return "", err
 		}

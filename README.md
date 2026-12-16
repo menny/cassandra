@@ -265,6 +265,13 @@ user_visible = true
 reviewer_input = true
 # MCP tools are disabled by default; opt in independently for this subagent.
 # allow_mcps = true
+# Optional positive repo-relative globs (defaults to ["**"] when omitted).
+# globs = ["core/**/*.go", "*.md"]
+# Scope initial diff and AGENTS.md/REVIEWERS.md to matching globs (default: true).
+# scoped_diff = true
+# Optional repo-relative script taking precedence over globs for enablement.
+# Exit 0 enables, exit 1 skips, any other exit code or OS error fails Cassandra.
+# enable_script = "scripts/check-subagent.sh"
 
 # Optional field-by-field overrides; omitted fields inherit the main LLM settings.
 # [subagents.llm]
@@ -282,6 +289,11 @@ reviewer_input = true
 - `user_visible = true` reports successful output to the user; `reviewer_input = true` supplies successful output to the main reviewer. `user_visible` controls only the successful report, not progress, tool activity, usage, retries, or clarification questions. Visible reports are emitted in **completion order**; reviewer context is assembled in **declaration order**, independent of completion timing. These ordering rules also apply to optional-failure reports.
 - **Tool access**: All normal built-in tools are allowed, but privileged T3 tools (including `link_pull_request`, `list_thread_pull_requests`, `orchestrator_capabilities`, and `t3_thread_launch`), Omnigent tools, `update_review_verdict`, and `post_pr_comment` are excluded. MCP tools are disabled by default for every subagent; set `allow_mcps = true` on an individual `[[subagents]]` entry to enable its configured MCP tools. This opt-in does not enable the excluded built-ins.
 - A **required subagent failure** cancels the other subagents and aborts the review. An **optional subagent failure** does not block the main review, but is always shown to both the user and reviewer, including the error, **regardless of `user_visible` or `reviewer_input`**.
+- **Conditional enablement and scoped diffs**:
+  - `globs` accepts a list of positive repo-relative glob patterns (supporting `**`). When omitted, it defaults to `["**"]` (enabled for all changes). When specified, the subagent runs only if at least one changed file matches (an explicit `globs = []` matches zero files).
+  - `scoped_diff` (default: `true`) scopes the subagent's initial diff and Zone 3 guidelines (`AGENTS.md`, `REVIEWERS.md`) to changed files matching `globs`. On-demand tools (`get_file_diff`, `read_file`) remain unrestricted.
+  - `enable_script` accepts a repo-relative path (absolute paths and `../` traversal outside the repository root are rejected) executed with the repository root as its working directory and `CASSANDRA_BASE` / `CASSANDRA_HEAD` set in its environment. It takes precedence over `globs` for enablement while `globs` still control `scoped_diff`: exit code `0` enables the subagent (with an empty diff if `scoped_diff = true` and zero files match `globs`), exit code `1` skips the subagent, and any other exit code or OS error fails Cassandra.
+  - Skipped subagents do not fail the review (even when `required = true`). When `reviewer_input = true`, a skip-reason entry is included in `<subagent_reports>` for the main reviewer.
 - The optional `[subagents.llm]` table supports `model`, `provider`, `provider_api_key`, `provider_url`, `max_tokens`, and `provider_options`. Each omitted field inherits the corresponding main LLM setting independently; overriding `model` alone does not discard the other main settings. Do not commit real API keys.
 
 CLI equivalent:
