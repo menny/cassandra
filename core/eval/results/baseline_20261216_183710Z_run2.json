@@ -1,0 +1,184 @@
+[
+  {
+    "case_id": "simple-bug",
+    "case_name": "Simple Bug Fix",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-2149361793/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  },
+  {
+    "case_id": "interface-contract",
+    "case_name": "Interface Contract Violation",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-321663988/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  },
+  {
+    "case_id": "security-path-traversal",
+    "case_name": "Security: Path Traversal",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-4036858930/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  },
+  {
+    "case_id": "local-agents-convention",
+    "case_name": "Local Agents Convention",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-1793226053/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  },
+  {
+    "case_id": "unupdated-caller-blast-radius",
+    "case_name": "Unupdated Caller Blast Radius",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-165405527/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  },
+  {
+    "case_id": "clean-pr-false-positive-restraint",
+    "case_name": "Clean PR False-Positive Restraint",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-981104813/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  },
+  {
+    "case_id": "goroutine-leak-unbuffered-channel",
+    "case_name": "Concurrency: Goroutine Leak on Context Cancellation",
+    "subject_result": {
+      "score": 0,
+      "rationale": "",
+      "findings": null,
+      "met_rubric": false
+    },
+    "metrics": {
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "thinking": 0,
+        "cached": 0,
+        "total_input": 0,
+        "total_output": 0
+      },
+      "iterations": 0,
+      "tool_calls": {
+        "total": 0,
+        "by_tool": null
+      }
+    },
+    "error": "subject failed: subagent \"LLM provider parity\": enable_script \".cassandra/scripts/check-llm-parity.sh\" failed: fork/exec /tmp/cassandra-eval-sandbox-1952343974/.cassandra/scripts/check-llm-parity.sh: no such file or directory"
+  }
+]
