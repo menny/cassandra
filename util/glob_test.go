@@ -24,6 +24,9 @@ func TestValidateGlob(t *testing.T) {
 	invalid := []string{
 		"",
 		"   ",
+		"/",
+		"./",
+		"///",
 		"[unclosed",
 		"core/[bad/*.go",
 	}
@@ -59,6 +62,7 @@ func TestMatchGlob(t *testing.T) {
 		{"a/**/b/**/c.go", "a/x/c.go", false},
 		{"./core/*.go", "core/agent.go", true},
 		{"core/*.go", "./core/agent.go", true},
+		{"core/*.go", "  core/agent.go  ", true},
 		{"src/file?.go", "src/file1.go", true},
 		{"src/file?.go", "src/file10.go", false},
 		{"src/[ab].go", "src/a.go", true},

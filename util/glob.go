@@ -11,11 +11,10 @@ import (
 // ValidateGlob checks that pattern is a non-empty, syntactically valid positive
 // glob pattern supporting "**" recursive directory matching.
 func ValidateGlob(pattern string) error {
-	trimmed := strings.TrimSpace(pattern)
-	if trimmed == "" {
+	normalized := normalizeGlobPath(pattern)
+	if normalized == "" {
 		return errors.New("glob pattern must not be empty")
 	}
-	normalized := normalizeGlobPath(trimmed)
 	for _, seg := range strings.Split(normalized, "/") {
 		if seg == "**" {
 			continue
@@ -34,7 +33,7 @@ func MatchGlob(pattern, name string) (bool, error) {
 	if err := ValidateGlob(pattern); err != nil {
 		return false, err
 	}
-	pat := normalizeGlobPath(strings.TrimSpace(pattern))
+	pat := normalizeGlobPath(pattern)
 	target := normalizeGlobPath(name)
 	if target == "" {
 		return false, nil
@@ -113,10 +112,10 @@ func FilterMatchingPaths(paths, patterns []string) ([]string, error) {
 }
 
 func normalizeGlobPath(p string) string {
-	p = filepath.ToSlash(p)
+	p = filepath.ToSlash(strings.TrimSpace(p))
 	for strings.HasPrefix(p, "./") {
 		p = strings.TrimPrefix(p, "./")
 	}
-	p = strings.TrimPrefix(p, "/")
+	p = strings.TrimLeft(p, "/")
 	return p
 }

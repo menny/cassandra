@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -254,11 +255,12 @@ func TestPipelineEnableScript(t *testing.T) {
 
 	t.Run("missing or non-executable script fails review", func(t *testing.T) {
 		for _, tc := range []struct {
-			name   string
-			create bool
+			name    string
+			create  bool
+			wantErr error
 		}{
-			{"missing", false},
-			{"non-executable", true},
+			{"missing", false, os.ErrNotExist},
+			{"non-executable", true, os.ErrPermission},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				pipeline := &config.ReviewPipeline{
@@ -274,13 +276,45 @@ func TestPipelineEnableScript(t *testing.T) {
 					},
 				}
 				r, _, _ := newPipelineReviewer(t, pipeline)
+				factoryCalled := false
+				r.llmFactory = func(_ context.Context, _, _, _, _ string, _ map[string]any) (llm.Model, error) {
+					factoryCalled = true
+					return nil, nil
+				}
 				if tc.create {
 					writeTestFile(t, filepath.Join(r.RootDir, "scripts", "check.sh"), "#!/bin/sh\nexit 0\n", 0o644)
 				}
 				_, err := r.Run(context.Background(), []string{"app.go"}, "request")
 				require.Error(t, err)
+				require.True(t, errors.Is(err, tc.wantErr), "got %v, want %v", err, tc.wantErr)
+				require.Contains(t, err.Error(), "scripts/check.sh")
+				require.False(t, factoryCalled)
 			})
 		}
+	})
+
+	t.Run("whitespace-only enable_script is treated as unset", func(t *testing.T) {
+		pipeline := &config.ReviewPipeline{
+			MaxConcurrency: 1,
+			Subagents: []config.Subagent{
+				{
+					Title:        "Blank Script",
+					Description:  "Whitespace enable_script",
+					Prompt:       "prompt",
+					Globs:        []string{"docs/**/*.md"},
+					EnableScript: "   ",
+				},
+			},
+		}
+		r, _, _ := newPipelineReviewer(t, pipeline)
+		factoryCalled := false
+		r.llmFactory = func(_ context.Context, _, _, _, _ string, _ map[string]any) (llm.Model, error) {
+			factoryCalled = true
+			return nil, nil
+		}
+		_, err := r.Run(context.Background(), []string{"app.go"}, "request")
+		require.NoError(t, err)
+		require.False(t, factoryCalled)
 	})
 
 	t.Run("symlink escaping repo root is rejected", func(t *testing.T) {
@@ -334,4 +368,18 @@ func TestScopeSubagentRequest_OmittedDiffAndExtraContext(t *testing.T) {
 	require.Contains(t, scopedLarge, "- big.go")
 	require.NotContains(t, scopedLarge, "docs/a.md")
 	require.Contains(t, scopedLarge, "<extra_initial_user_context_or_guidelines>")
+
+	// Matched file without a diff hunk (e.g. binary/mode-only) still appears in omitted diff notice.
+	scopedBinary := r.scopeSubagentRequest(omittedRequest, []string{"assets/logo.png"})
+	require.Contains(t, scopedBinary, "### Git Diff Omitted")
+	require.Contains(t, scopedBinary, "- assets/logo.png")
+	require.NotContains(t, scopedBinary, "big.go")
+
+	// Opening extra-context tag inside diff without closing suffix does not false-split.
+	trickyDiff := "diff --git a/core/reviewer.go b/core/reviewer.go\n+\n\n<extra_initial_user_context_or_guidelines>\n+example"
+	rTricky := &Reviewer{}
+	rTricky.SetDiff(trickyDiff)
+	trickyReq := "Review the following git diff for issues:\n\n" + trickyDiff
+	scopedTricky := rTricky.scopeSubagentRequest(trickyReq, []string{"core/reviewer.go"})
+	require.Equal(t, trickyReq, scopedTricky)
 }

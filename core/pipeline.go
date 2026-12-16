@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,10 +21,12 @@ import (
 )
 
 const (
-	diffHeaderMarker        = "Review the following git diff for issues:\n\n"
-	omittedDiffHeaderMarker = "### Git Diff Omitted\n"
-	extraUserContextMarker  = "\n\n<extra_initial_user_context_or_guidelines>\n"
-	maxScopedFileListBytes  = 10 * 1024
+	diffHeaderMarker           = "Review the following git diff for issues:\n\n"
+	omittedDiffHeaderMarker    = "### Git Diff Omitted\n"
+	extraUserContextMarker     = "\n\n<extra_initial_user_context_or_guidelines>\n"
+	extraUserContextClosingTag = "</extra_initial_user_context_or_guidelines>"
+	maxScopedFileListBytes     = 10 * 1024
+	maxEnableScriptOutputBytes = 4096
 )
 
 // subagentReport is deliberately a final-response handoff, not a transcript.
@@ -212,7 +215,7 @@ func (r *Reviewer) prepareSubagents(ctx context.Context, changedFiles []string, 
 			}
 		}
 
-		if subagent.EnableScript != "" {
+		if strings.TrimSpace(subagent.EnableScript) != "" {
 			enabled, err := r.runEnableScript(ctx, subagent)
 			if err != nil {
 				return nil, err
@@ -266,7 +269,13 @@ func (r *Reviewer) runEnableScript(ctx context.Context, subagent config.Subagent
 		"CASSANDRA_HEAD="+head,
 	)
 
-	output, err := cmd.CombinedOutput()
+	var out boundedBuffer
+	out.limit = maxEnableScriptOutputBytes
+	// Sharing one writer for Stdout and Stderr lets os/exec reuse a single pipe.
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+
+	err = cmd.Run()
 	if err == nil {
 		return true, nil
 	}
@@ -278,7 +287,7 @@ func (r *Reviewer) runEnableScript(ctx context.Context, subagent config.Subagent
 		if exitErr.ExitCode() == 1 {
 			return false, nil
 		}
-		detail := strings.TrimSpace(string(output))
+		detail := strings.TrimSpace(out.buf.String())
 		if detail != "" {
 			return false, fmt.Errorf("subagent %q: enable_script %q exited with code %d: %s", subagent.Title, subagent.EnableScript, exitErr.ExitCode(), util.TruncateString(detail, 512))
 		}
@@ -287,20 +296,49 @@ func (r *Reviewer) runEnableScript(ctx context.Context, subagent config.Subagent
 	return false, fmt.Errorf("subagent %q: enable_script %q failed: %w", subagent.Title, subagent.EnableScript, err)
 }
 
+// boundedBuffer caps captured script output in memory while discarding excess bytes.
+type boundedBuffer struct {
+	buf   bytes.Buffer
+	limit int
+}
+
+func (b *boundedBuffer) Write(p []byte) (int, error) {
+	origLen := len(p)
+	if remaining := b.limit - b.buf.Len(); remaining > 0 {
+		if len(p) > remaining {
+			p = p[:remaining]
+		}
+		b.buf.Write(p)
+	}
+	return origLen, nil
+}
+
+func findSectionMarker(text, marker string) int {
+	if strings.HasPrefix(text, marker) {
+		return 0
+	}
+	if idx := strings.Index(text, "\n\n"+marker); idx >= 0 {
+		return idx + 2
+	}
+	return -1
+}
+
 func (r *Reviewer) scopeSubagentRequest(request string, matchedFiles []string) string {
 	mainPart, suffix := request, ""
-	if idx := strings.LastIndex(request, extraUserContextMarker); idx >= 0 {
-		mainPart = request[:idx]
-		suffix = request[idx:]
+	if strings.HasSuffix(request, extraUserContextClosingTag) {
+		if idx := strings.LastIndex(request, extraUserContextMarker); idx >= 0 {
+			mainPart = request[:idx]
+			suffix = request[idx:]
+		}
 	}
 
 	markerIdx := -1
 	isDiffHeader := false
-	if idx := strings.Index(mainPart, diffHeaderMarker); idx >= 0 {
+	if idx := findSectionMarker(mainPart, diffHeaderMarker); idx >= 0 {
 		markerIdx = idx
 		isDiffHeader = true
 	}
-	if idx := strings.Index(mainPart, omittedDiffHeaderMarker); idx >= 0 && (markerIdx < 0 || idx < markerIdx) {
+	if idx := findSectionMarker(mainPart, omittedDiffHeaderMarker); idx >= 0 && (markerIdx < 0 || idx < markerIdx) {
 		markerIdx = idx
 		isDiffHeader = false
 	}
@@ -339,9 +377,9 @@ func (r *Reviewer) scopeSubagentRequest(request string, matchedFiles []string) s
 		reason := fmt.Sprintf("The git diff was omitted because its total size (%d bytes) exceeds the configured limit of %d bytes.", len(scopedDiff), maxDiffBytes)
 		return prefix + util.FormatOmittedDiffNotice(reason, matchedFiles, scopedSizes, maxScopedFileListBytes) + suffix
 	}
-	if strings.TrimSpace(scopedDiff) == "" && len(diffMap) == 0 {
+	if strings.TrimSpace(scopedDiff) == "" {
 		reason := "The git diff was omitted because it was not provided or exceeded diff limits."
-		return prefix + util.FormatOmittedDiffNotice(reason, matchedFiles, nil, maxScopedFileListBytes) + suffix
+		return prefix + util.FormatOmittedDiffNotice(reason, matchedFiles, scopedSizes, maxScopedFileListBytes) + suffix
 	}
 	return prefix + diffHeaderMarker + scopedDiff + suffix
 }
