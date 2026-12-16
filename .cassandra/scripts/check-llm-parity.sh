@@ -7,7 +7,9 @@ set -eu
 base="${CASSANDRA_BASE:-}"
 head_ref="${CASSANDRA_HEAD:-}"
 
-if [ -n "$base" ] && [ -n "$head_ref" ]; then
+if [ -n "${FILES_LIST_FILE:-}" ] && [ -r "$FILES_LIST_FILE" ]; then
+	files="$(cat "$FILES_LIST_FILE")"
+elif [ -n "$base" ] && [ -n "$head_ref" ]; then
 	if ! files="$(git diff --name-only "$base...$head_ref" 2>/dev/null)"; then
 		files="$(git diff --name-only "$base" "$head_ref")"
 	fi
